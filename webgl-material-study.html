@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>04 — Material Study</title>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: #0f0e0c;
+    overflow: hidden;
+    font-family: system-ui, -apple-system, sans-serif;
+  }
+
+  canvas { display: block; }
+
+  #panel {
+    position: fixed;
+    bottom: 32px;
+    left: 24px;
+    width: 220px;
+    background: rgba(15, 14, 12, 0.88);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid rgba(255, 255, 255, 0.06);
+    border-radius: 8px;
+    padding: 16px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .row {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+
+  .row-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .lbl {
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: #6b7280;
+  }
+
+  .val {
+    font-size: 11px;
+    letter-spacing: 0.06em;
+    color: #9ca3af;
+    font-variant-numeric: tabular-nums;
+  }
+
+  input[type="range"] {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 100%;
+    height: 2px;
+    background: rgba(255, 255, 255, 0.12);
+    border-radius: 1px;
+    outline: none;
+    cursor: pointer;
+  }
+
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: #ffffff;
+    cursor: pointer;
+    transition: transform 0.15s ease;
+  }
+
+  input[type="range"]::-webkit-slider-thumb:hover {
+    transform: scale(1.3);
+  }
+
+  input[type="range"]::-moz-range-thumb {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: #ffffff;
+    border: none;
+    cursor: pointer;
+  }
+
+  #hud {
+    position: fixed;
+    bottom: 32px;
+    right: 28px;
+    text-align: right;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    pointer-events: none;
+  }
+
+  #hud-title {
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: #5a4e3a;
+  }
+
+  #hud-sub {
+    font-size: 10px;
+    letter-spacing: 0.10em;
+    text-transform: uppercase;
+    color: #2e2820;
+  }
+</style>
+</head>
+<body>
+
+<div id="panel"></div>
+
+<div id="hud">
+  <span id="hud-title">04 — Material Study</span>
+  <span id="hud-sub">Drag to Orbit · Move Cursor for Light</span>
+</div>
+
+<script>
+  var renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setPixelRatio(window.devicePixelRatio);
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.setClearColor(0x0f0e0c);
+  document.body.appendChild(renderer.domElement);
+
+  var scene = new THREE.Scene();
+  var camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 100);
+  camera.position.set(0, 0, 4);
+
+  var controls = new THREE.OrbitControls(camera, renderer.domElement);
+  controls.enableDamping = true;
+  controls.dampingFactor = 0.05;
+
+  var geometry = new THREE.TorusKnotGeometry(1, 0.35, 200, 32);
+
+  var vertexShader = [
+    'varying vec3 vNormal;',
+    'varying vec3 vWorldPos;',
+    'void main() {',
+    '  vec4 wp = modelMatrix * vec4(position, 1.0);',
+    '  vWorldPos = wp.xyz;',
+    '  vNormal = normalize(mat3(transpose(inverse(modelMatrix))) * normal);',
+    '  gl_Position = projectionMatrix * viewMatrix * wp;',
+    '}'
+  ].join('\n');
+
+  var fragmentShader = [
+    'varying vec3 vNormal;',
+    'varying vec3 vWorldPos;',
+    'uniform vec3 uLightPos, uLightColor, uBaseColor;',
+    'uniform float uRoughness, uMetalness, uFresnelScale, uFresnelPow, uRimStrength, uAmbient, uTime;',
+    'void main() {',
+    '  vec3 N = normalize(vNormal);',
+    '  vec3 L = normalize(uLightPos - vWorldPos);',
+    '  vec3 V = normalize(cameraPosition - vWorldPos);',
+    '  vec3 H = normalize(L + V);',
+    '  float diff = max(dot(N, L), 0.0);',
+    '  float spec = pow(max(dot(N, H), 0.0), mix(512.0, 4.0, uRoughness)) * (1.0 - uRoughness) * 0.8;',
+    '  float fres = uFresnelScale * pow(1.0 - max(dot(N, V), 0.0), uFresnelPow);',
+    '  float rim = pow(1.0 - max(dot(N, V), 0.0), 3.0) * uRimStrength * smoothstep(-0.2, 0.4, -dot(N, L));',
+    '  vec3 sc = mix(vec3(1.0), uBaseColor, uMetalness);',
+    '  vec3 c = uBaseColor * uAmbient',
+    '         + uBaseColor * diff * uLightColor * (1.0 - uMetalness * 0.8)',
+    '         + sc * spec * uLightColor',
+    '         + sc * fres',
+    '         + vec3(0.9, 0.6, 0.3) * rim;',
+    '  c = c / (c + vec3(1.0));',
+    '  gl_FragColor = vec4(pow(c, vec3(1.0 / 2.2)), 1.0);',
+    '}'
+  ].join('\n');
+
+  var mat = new THREE.ShaderMaterial({
+    uniforms: {
+      uLightPos:     { value: new THREE.Vector3(2, 3, 4) },
+      uLightColor:   { value: new THREE.Color(1, 1, 1) },
+      uBaseColor:    { value: new THREE.Color(0xe0d4b2) },
+      uRoughness:    { value: 0.35 },
+      uMetalness:    { value: 0.7 },
+      uFresnelScale: { value: 0.8 },
+      uFresnelPow:   { value: 4.0 },
+      uRimStrength:  { value: 0.6 },
+      uAmbient:      { value: 0.04 },
+      uTime:         { value: 0.0 }
+    },
+    vertexShader: vertexShader,
+    fragmentShader: fragmentShader
+  });
+
+  var mesh = new THREE.Mesh(geometry, mat);
+  mesh.scale.set(0.67, 0.67, 0.67);
+  scene.add(mesh);
+
+  var lightTarget = new THREE.Vector3(2, 3, 4);
+
+  window.addEventListener('mousemove', function(e) {
+    var nx = (e.clientX / window.innerWidth) * 2 - 1;
+    var ny = -(e.clientY / window.innerHeight) * 2 + 1;
+    lightTarget.set(nx * 4, ny * 3, 3);
+  });
+
+  var clock = new THREE.Clock();
+
+  (function loop() {
+    requestAnimationFrame(loop);
+    mat.uniforms.uTime.value = clock.getElapsedTime();
+    mat.uniforms.uLightPos.value.lerp(lightTarget, 0.08);
+    controls.update();
+    renderer.render(scene, camera);
+  })();
+
+  window.addEventListener('resize', function() {
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+  });
+
+  // ── Slider Panel ────────────────────────────────────────────
+  var sliderDefs = [
+    { label: 'Roughness',     uniform: 'uRoughness',    min: 0,   max: 1,   step: 0.01,  def: 0.35 },
+    { label: 'Metalness',     uniform: 'uMetalness',    min: 0,   max: 1,   step: 0.01,  def: 0.7  },
+    { label: 'Fresnel',       uniform: 'uFresnelScale', min: 0,   max: 2,   step: 0.05,  def: 0.8  },
+    { label: 'Fresnel Power', uniform: 'uFresnelPow',   min: 1,   max: 12,  step: 0.1,   def: 4.0  },
+    { label: 'Rim Light',     uniform: 'uRimStrength',  min: 0,   max: 2,   step: 0.05,  def: 0.6  },
+    { label: 'Ambient',       uniform: 'uAmbient',      min: 0,   max: 0.3, step: 0.005, def: 0.04 }
+  ];
+
+  var panel = document.getElementById('panel');
+
+  sliderDefs.forEach(function(s) {
+    var row = document.createElement('div');
+    row.className = 'row';
+
+    var header = document.createElement('div');
+    header.className = 'row-header';
+
+    var lbl = document.createElement('span');
+    lbl.className   = 'lbl';
+    lbl.textContent = s.label;
+
+    var valEl = document.createElement('span');
+    valEl.className   = 'val';
+    valEl.textContent = s.def.toFixed(2);
+
+    header.appendChild(lbl);
+    header.appendChild(valEl);
+
+    var input   = document.createElement('input');
+    input.type  = 'range';
+    input.min   = s.min;
+    input.max   = s.max;
+    input.step  = s.step;
+    input.value = s.def;
+
+    (function(s, valEl, input) {
+      input.addEventListener('input', function() {
+        var v = parseFloat(input.value);
+        mat.uniforms[s.uniform].value = v;
+        valEl.textContent = v.toFixed(2);
+      });
+    })(s, valEl, input);
+
+    row.appendChild(header);
+    row.appendChild(input);
+    panel.appendChild(row);
+  });
+</script>
+</body>
+</html>

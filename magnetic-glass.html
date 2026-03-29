@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>01 — Magnetic Glass</title>
+<link href="https://api.fontshare.com/v2/css?f[]=satoshi@400,500&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  html, body {
+    width: 100%;
+    height: 100%;
+  }
+
+  body {
+    background: #f0ede6;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: 'Satoshi', sans-serif;
+    overflow: hidden;
+    min-height: 100vh;
+  }
+
+  /* Colour blobs — warm peach, sage, rose */
+  .blobs {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    filter: blur(80px);
+    opacity: 0.55;
+  }
+
+  .blob {
+    position: absolute;
+    border-radius: 50%;
+  }
+
+  .blob-1 {
+    width: 340px;
+    height: 340px;
+    top: -60px;
+    left: -60px;
+    background: radial-gradient(circle, oklch(0.82 0.08 60) 0%, transparent 70%);
+  }
+
+  .blob-2 {
+    width: 420px;
+    height: 420px;
+    bottom: -80px;
+    right: -80px;
+    background: radial-gradient(circle, oklch(0.78 0.06 200) 0%, transparent 70%);
+  }
+
+  .blob-3 {
+    width: 280px;
+    height: 280px;
+    top: -30px;
+    right: 60px;
+    background: radial-gradient(circle, oklch(0.85 0.05 340) 0%, transparent 70%);
+  }
+
+  .stage-wrap {
+    position: relative;
+    display: inline-block;
+    z-index: 1;
+  }
+
+  .stage {
+    position: relative;
+    width: 600px;
+    height: 400px;
+    cursor: crosshair;
+    border-radius: 24px;
+    overflow: hidden;
+    box-shadow:
+      0 0 0 1px oklch(0 0 0 / 0.04),
+      0 32px 80px oklch(0.3 0.05 60 / 0.08);
+  }
+
+  /* Base button — warm glass */
+  .btn {
+    position: absolute;
+    border-radius: 9999px;
+    border-top:    1px solid oklch(1 0 0 / 0.95);
+    border-left:   1px solid oklch(1 0 0 / 0.75);
+    border-bottom: 1px solid oklch(1 0 0 / 0.15);
+    border-right:  1px solid oklch(1 0 0 / 0.15);
+    background: oklch(1 0 0 / 0.28);
+    backdrop-filter: blur(28px) saturate(2.2) brightness(1.06);
+    -webkit-backdrop-filter: blur(28px) saturate(2.2) brightness(1.06);
+    box-shadow:
+      0 2px 4px oklch(0.3 0.04 60 / 0.08),
+      0 12px 32px oklch(0.3 0.04 60 / 0.14),
+      inset 0 1.5px 0 oklch(1 0 0 / 1.0),
+      inset 0 -1px 0 oklch(0.5 0 0 / 0.06);
+    color: oklch(0.22 0.02 80);
+    font-family: 'Satoshi', sans-serif;
+    font-weight: 500;
+    letter-spacing: 0.02em;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    white-space: nowrap;
+    user-select: none;
+    -webkit-user-select: none;
+    outline: none;
+    overflow: hidden;
+    transition:
+      background      180ms cubic-bezier(0.16, 1, 0.3, 1),
+      box-shadow      180ms cubic-bezier(0.16, 1, 0.3, 1),
+      backdrop-filter 180ms cubic-bezier(0.16, 1, 0.3, 1),
+      -webkit-backdrop-filter 180ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  /* Specular highlight */
+  .btn::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: linear-gradient(
+      135deg,
+      oklch(1 0 0 / 0.25) 0%,
+      oklch(1 0 0 / 0.05) 40%,
+      transparent 60%,
+      oklch(0 0 0 / 0.03) 100%
+    );
+    pointer-events: none;
+    z-index: 1;
+  }
+
+  .btn:hover {
+    background: oklch(1 0 0 / 0.42);
+    backdrop-filter: blur(32px) saturate(2.8) brightness(1.10);
+    -webkit-backdrop-filter: blur(32px) saturate(2.8) brightness(1.10);
+    box-shadow:
+      0 2px 4px oklch(0.3 0.04 60 / 0.08),
+      0 12px 40px oklch(0.3 0.04 60 / 0.16),
+      inset 0 1.5px 0 oklch(1 0 0 / 1.0),
+      inset 0 -1px 0 oklch(0.5 0 0 / 0.06);
+  }
+
+  .btn:active {
+    background: oklch(1 0 0 / 0.20);
+    transform: translate(var(--mag-x, 0px), var(--mag-y, 0px))
+               translateY(var(--float-y, 0px)) scale(0.97);
+  }
+
+  /* SIZE — text + padding only, no fixed dimensions */
+  .btn-lg,
+  .btn-sm {
+    height: auto;
+    min-width: unset;
+    width: auto;
+    padding: 10px 24px;
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 1.4;
+  }
+
+  /* POSITIONS — X-pattern: large/small top, small/large bottom */
+  .btn-explore  { top: 88px;    left: 96px;   }
+  .btn-ship     { top: 76px;    right: 100px; }
+  .btn-research { bottom: 96px; left: 112px;  }
+  .btn-build    { bottom: 84px; right: 108px; }
+
+  /* Viewport label */
+  .label {
+    position: fixed;
+    bottom: 28px;
+    right: 32px;
+    font-family: 'Satoshi', sans-serif;
+    font-size: 11px;
+    font-weight: 400;
+    color: oklch(0.62 0 0);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    z-index: 10;
+    pointer-events: none;
+  }
+
+  /* ── Composed transform: magnetic spring + idle float ── */
+  /* @property makes --float-y animatable as a <length> */
+  @property --float-y {
+    syntax: '<length>';
+    inherits: false;
+    initial-value: 0px;
+  }
+
+  .btn {
+    /* Override inline transform from old JS — now driven by CSS vars */
+    transform: translate(var(--mag-x, 0px), var(--mag-y, 0px))
+               translateY(var(--float-y, 0px));
+  }
+
+  /* Float keyframes — gentle sinusoidal bob */
+  @keyframes float {
+    0%, 100% { --float-y: 0px;  }
+    50%       { --float-y: -6px; }
+  }
+
+  /* Per-button float timing — staggered so they breathe independently */
+  .btn-explore  { animation: float 3.8s ease-in-out infinite 0s;   }
+  .btn-ship     { animation: float 4.2s ease-in-out infinite 0.9s; }
+  .btn-research { animation: float 3.5s ease-in-out infinite 1.6s; }
+  .btn-build    { animation: float 4.6s ease-in-out infinite 0.4s; }
+
+  /* ── Cursor glow ── */
+  #cursor-glow {
+    position: fixed;
+    width: 600px;
+    height: 600px;
+    border-radius: 50%;
+    pointer-events: none;
+    z-index: 0;
+    background: radial-gradient(circle, oklch(0.82 0.06 60 / 0.18) 0%, transparent 65%);
+    transform: translate(-50%, -50%);
+    opacity: 0;
+    transition: opacity 400ms ease, background 220ms ease;
+    will-change: left, top;
+  }
+
+  #cursor-glow.glow-focused {
+    background: radial-gradient(circle, oklch(0.82 0.06 60 / 0.28) 0%, transparent 45%);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .btn {
+      animation: none;
+      transition:
+        background      180ms cubic-bezier(0.16, 1, 0.3, 1),
+        box-shadow      180ms cubic-bezier(0.16, 1, 0.3, 1),
+        backdrop-filter 180ms cubic-bezier(0.16, 1, 0.3, 1),
+        -webkit-backdrop-filter 180ms cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .btn:active {
+      transform: translate(var(--mag-x, 0px), var(--mag-y, 0px)) scale(0.97);
+    }
+  }
+</style>
+</head>
+<body>
+
+<div id="cursor-glow" aria-hidden="true"></div>
+
+<div class="blobs" aria-hidden="true">
+  <div class="blob blob-1"></div>
+  <div class="blob blob-2"></div>
+  <div class="blob blob-3"></div>
+</div>
+
+<div class="stage-wrap">
+  <div class="stage" id="stage">
+    <button class="btn btn-lg btn-explore"  id="btn-explore" >Explore</button>
+    <button class="btn btn-sm btn-ship"     id="btn-ship"    >Ship</button>
+    <button class="btn btn-sm btn-research" id="btn-research">Research</button>
+    <button class="btn btn-lg btn-build"    id="btn-build"   >Build</button>
+  </div>
+</div>
+
+<div class="label">01 — Magnetic Glass</div>
+
+<script>
+  const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  if (!prefersReducedMotion) {
+    const stage   = document.getElementById('stage');
+    const buttons = [
+      document.getElementById('btn-explore'),
+      document.getElementById('btn-build'),
+      document.getElementById('btn-research'),
+      document.getElementById('btn-ship'),
+    ];
+
+    const PROXIMITY_RADIUS = 90;
+    const MAX_STRENGTH     = 36.4;
+
+    // Self-contained spring engine
+    const springs = new Map();
+
+    function springTo(el, targetX, targetY) {
+      if (!springs.has(el)) {
+        springs.set(el, { x: 0, y: 0, vx: 0, vy: 0, tx: 0, ty: 0, raf: null });
+      }
+      const s = springs.get(el);
+      s.tx = targetX;
+      s.ty = targetY;
+      if (!s.raf) tick(el);
+    }
+
+    function tick(el) {
+      const s = springs.get(el);
+      const stiffness = 140, damping = 20, mass = 0.8, dt = 0.016;
+
+      const ax = (s.tx - s.x) * stiffness / mass;
+      const ay = (s.ty - s.y) * stiffness / mass;
+      s.vx = (s.vx + ax * dt) * (1 - damping * dt / mass);
+      s.vy = (s.vy + ay * dt) * (1 - damping * dt / mass);
+      s.x += s.vx * dt;
+      s.y += s.vy * dt;
+
+      // CSS variables — compose with float animation in CSS
+      el.style.setProperty('--mag-x', s.x + 'px');
+      el.style.setProperty('--mag-y', s.y + 'px');
+
+      const atRest =
+        Math.abs(s.x - s.tx) < 0.1 && Math.abs(s.vx) < 0.1 &&
+        Math.abs(s.y - s.ty) < 0.1 && Math.abs(s.vy) < 0.1;
+
+      if (atRest) {
+        s.x = s.tx; s.y = s.ty;
+        el.style.setProperty('--mag-x', s.x + 'px');
+        el.style.setProperty('--mag-y', s.y + 'px');
+        s.raf = null;
+      } else {
+        s.raf = requestAnimationFrame(() => tick(el));
+      }
+    }
+
+    // Layout centres (natural positions, no offset)
+    function getLayoutCentre(btn) {
+      const stageRect = stage.getBoundingClientRect();
+      const btnRect   = btn.getBoundingClientRect();
+      const s         = springs.get(btn);
+      const currentX  = s ? s.x : 0;
+      const currentY  = s ? s.y : 0;
+      return {
+        x: (btnRect.left - stageRect.left + btnRect.width  / 2) - currentX,
+        y: (btnRect.top  - stageRect.top  + btnRect.height / 2) - currentY,
+      };
+    }
+
+    // Mousemove
+    stage.addEventListener('mousemove', (e) => {
+      const stageRect = stage.getBoundingClientRect();
+      const cursor = {
+        x: e.clientX - stageRect.left,
+        y: e.clientY - stageRect.top,
+      };
+
+      buttons.forEach((btn) => {
+        const centre = getLayoutCentre(btn);
+        const dx   = cursor.x - centre.x;
+        const dy   = cursor.y - centre.y;
+        const dist = Math.sqrt(dx * dx + dy * dy);
+
+        if (dist < PROXIMITY_RADIUS && dist > 0) {
+          const strength = (1 - dist / PROXIMITY_RADIUS) * MAX_STRENGTH;
+          springTo(btn, (dx / dist) * strength, (dy / dist) * strength);
+        } else {
+          springTo(btn, 0, 0);
+        }
+      });
+    });
+
+    // Mouseleave — spring all back
+    stage.addEventListener('mouseleave', () => {
+      buttons.forEach((btn) => springTo(btn, 0, 0));
+    });
+
+    // ── Cursor glow ───────────────────────────────────────────────────────
+    const glow = document.getElementById('cursor-glow');
+    let glowPending = false;
+    let glowX = 0, glowY = 0;
+
+    function updateGlow() {
+      glow.style.left = glowX + 'px';
+      glow.style.top  = glowY + 'px';
+      glowPending = false;
+
+      // Check proximity to any button — focus glow if close
+      let nearAny = false;
+      buttons.forEach((btn) => {
+        const centre = getLayoutCentre(btn);
+        const stageRect = stage.getBoundingClientRect();
+        // Button centre in viewport coords
+        const bcx = stageRect.left + centre.x;
+        const bcy = stageRect.top  + centre.y;
+        const dist = Math.sqrt((glowX - bcx) ** 2 + (glowY - bcy) ** 2);
+        if (dist < PROXIMITY_RADIUS) nearAny = true;
+      });
+
+      glow.classList.toggle('glow-focused', nearAny);
+      glow.style.opacity = nearAny ? '0.85' : '0.5';
+    }
+
+    document.addEventListener('mousemove', (e) => {
+      glowX = e.clientX;
+      glowY = e.clientY;
+      glow.style.opacity = glow.style.opacity === '0' ? '0.5' : glow.style.opacity; // fade in on first move
+      if (!glowPending) {
+        glowPending = true;
+        requestAnimationFrame(updateGlow);
+      }
+    });
+
+    // Fade in on first mouse enter
+    document.addEventListener('mouseenter', () => {
+      glow.style.opacity = '0.5';
+    });
+    document.addEventListener('mouseleave', () => {
+      glow.style.opacity = '0';
+    });
+  }
+</script>
+
+</body>
+</html>

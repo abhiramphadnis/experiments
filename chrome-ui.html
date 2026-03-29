@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>02 — Chrome UI</title>
+<link href="https://api.fontshare.com/v2/css?f[]=satoshi@400,500&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: #e4e2de;
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: 'Satoshi', sans-serif;
+    padding: 48px 24px;
+  }
+
+  .composition {
+    width: 520px;
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+  }
+
+  /* ── Shadow tokens ── */
+  :root {
+    --sh-raised:     6px 6px 12px rgba(0,0,0,0.18), -6px -6px 12px rgba(255,255,255,0.72);
+    --sh-raised-hov: 8px 8px 16px rgba(0,0,0,0.22), -8px -8px 16px rgba(255,255,255,0.78);
+    --sh-inset:      inset 4px 4px 8px rgba(0,0,0,0.18), inset -4px -4px 8px rgba(255,255,255,0.72);
+    --sh-sm:         4px 4px 8px rgba(0,0,0,0.16), -4px -4px 8px rgba(255,255,255,0.68);
+    --sh-sm-hov:     6px 6px 12px rgba(0,0,0,0.20), -6px -6px 12px rgba(255,255,255,0.74);
+    --sh-sm-inset:   inset 3px 3px 7px rgba(0,0,0,0.16), inset -3px -3px 7px rgba(255,255,255,0.68);
+    --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  /* ── Raised pill/container ── */
+  .raised {
+    box-shadow: var(--sh-raised);
+    transition: box-shadow 120ms var(--ease-out), transform 120ms var(--ease-out);
+  }
+  .raised:hover  { box-shadow: var(--sh-raised-hov); transform: translateY(-2px); }
+  .raised:active { box-shadow: var(--sh-inset); transform: translateY(0); transition: box-shadow 60ms ease, transform 60ms ease; }
+
+  /* ── Recessed pill ── */
+  .recessed {
+    box-shadow: inset 3px 3px 6px rgba(0,0,0,0.15), inset -3px -3px 6px rgba(255,255,255,0.65);
+  }
+
+  /* ── Small raised ── */
+  .raised-sm {
+    box-shadow: var(--sh-sm);
+    transition: box-shadow 120ms var(--ease-out), transform 120ms var(--ease-out);
+  }
+  .raised-sm:hover  { box-shadow: var(--sh-sm-hov); transform: translateY(-2px); }
+  .raised-sm:active { box-shadow: var(--sh-sm-inset); transform: translateY(0); transition: box-shadow 60ms ease, transform 60ms ease; }
+
+  /* ── Black orb — layered sphere ── */
+  .orb {
+    position: relative;
+    border-radius: 50%;
+    background:
+      radial-gradient(circle at 32% 28%, #6b6b6b 0%, transparent 28%),
+      radial-gradient(circle at 38% 35%, #3a3a3a 0%, transparent 45%),
+      radial-gradient(circle at 65% 68%, #1a1a1a 0%, transparent 40%),
+      radial-gradient(circle at 50% 50%, #111111 0%, #000000 60%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    flex-shrink: 0;
+    cursor: pointer;
+    transition: transform 120ms var(--ease-out), box-shadow 120ms var(--ease-out);
+  }
+  /* Top-left specular */
+  .orb::before {
+    content: '';
+    position: absolute;
+    top: 10%; left: 16%;
+    width: 32%; height: 22%;
+    border-radius: 50%;
+    background: radial-gradient(ellipse,
+      rgba(255,255,255,0.65) 0%,
+      rgba(255,255,255,0.12) 55%,
+      transparent 100%
+    );
+    pointer-events: none;
+    z-index: 1;
+    transition: background 120ms var(--ease-out);
+  }
+  /* Bottom ambient bounce */
+  .orb::after {
+    content: '';
+    position: absolute;
+    bottom: 8%; left: 20%;
+    width: 60%; height: 14%;
+    border-radius: 50%;
+    background: radial-gradient(ellipse, rgba(255,255,255,0.06) 0%, transparent 100%);
+    pointer-events: none;
+    z-index: 1;
+  }
+  .orb svg, .orb span { position: relative; z-index: 2; }
+  .orb:hover { transform: scale(1.04); }
+  .orb:hover::before {
+    background: radial-gradient(ellipse,
+      rgba(255,255,255,0.75) 0%,
+      rgba(255,255,255,0.15) 55%,
+      transparent 100%
+    );
+  }
+  .orb:active { transform: scale(0.94); transition: transform 60ms ease; }
+
+  /* ── Gray orb variant ── */
+  .orb-gray {
+    background:
+      radial-gradient(circle at 32% 28%, #b8b8b8 0%, transparent 28%),
+      radial-gradient(circle at 38% 35%, #808080 0%, transparent 45%),
+      radial-gradient(circle at 65% 68%, #505050 0%, transparent 40%),
+      radial-gradient(circle at 50% 50%, #909090 0%, #4a4a4a 60%);
+  }
+  .orb-gray::before {
+    background: radial-gradient(ellipse,
+      rgba(255,255,255,0.50) 0%,
+      rgba(255,255,255,0.09) 55%,
+      transparent 100%
+    );
+  }
+  .orb-gray:hover::before {
+    background: radial-gradient(ellipse,
+      rgba(255,255,255,0.60) 0%,
+      rgba(255,255,255,0.11) 55%,
+      transparent 100%
+    );
+  }
+
+  /* ── Wide pill container ── */
+  .pill {
+    background: #e4e2de;
+    border-radius: 100px;
+    padding: 12px 16px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  /* ── Calendar tile ── */
+  .cal-tile {
+    width: 56px; height: 56px; border-radius: 14px;
+    background: #e4e2de;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    cursor: pointer; flex-shrink: 0;
+    box-shadow: var(--sh-sm);
+    transition: box-shadow 120ms var(--ease-out), transform 120ms var(--ease-out);
+  }
+  .cal-tile:hover  { box-shadow: var(--sh-sm-hov); transform: translateY(-2px); }
+  .cal-tile:active { box-shadow: var(--sh-sm-inset); transform: translateY(1px); transition: box-shadow 60ms ease, transform 60ms ease; }
+
+  /* ── Star outline circle ── */
+  .star-flat {
+    width: 56px; height: 56px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0; cursor: pointer;
+    transition: box-shadow 120ms var(--ease-out), transform 120ms var(--ease-out);
+  }
+  .star-flat:hover  { box-shadow: var(--sh-sm-hov); transform: translateY(-2px); }
+  .star-flat:active { box-shadow: var(--sh-sm-inset); transform: translateY(0); transition: box-shadow 60ms ease, transform 60ms ease; }
+
+  /* ── Stop button with ripple ── */
+  .stop-btn {
+    width: 48px; height: 48px; border-radius: 50%;
+    background: #e4e2de;
+    box-shadow: inset 3px 3px 6px rgba(0,0,0,0.15), inset -3px -3px 6px rgba(255,255,255,0.65);
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0; cursor: pointer;
+    position: relative; overflow: hidden;
+    transition: box-shadow 120ms var(--ease-out);
+  }
+  .stop-btn:hover {
+    box-shadow: inset 5px 5px 10px rgba(0,0,0,0.20), inset -5px -5px 10px rgba(255,255,255,0.70);
+  }
+  .stop-btn::after {
+    content: '';
+    position: absolute; inset: 0; border-radius: 50%;
+    background: rgba(255,255,255,0);
+    pointer-events: none;
+  }
+  .stop-btn:active::after { animation: ripple-flash 300ms ease forwards; }
+  @keyframes ripple-flash {
+    0%   { background: rgba(255,255,255,0); }
+    30%  { background: rgba(255,255,255,0.15); }
+    100% { background: rgba(255,255,255,0); }
+  }
+
+  /* ── Active tab ── */
+  .tab-active {
+    background: #1a1a1a;
+    border-radius: 100px;
+    padding: 8px 20px;
+    cursor: pointer; flex-shrink: 0;
+    box-shadow: 3px 3px 8px rgba(0,0,0,0.4), -2px -2px 6px rgba(80,80,80,0.1), inset 0 1px 0 rgba(255,255,255,0.08);
+    transition: background 120ms var(--ease-out);
+  }
+  .tab-active:hover { background: #2a2a2a; }
+
+  /* ── Inactive tabs ── */
+  .tab-inactive {
+    font-size: 14px; color: #8a8886; cursor: pointer;
+    padding: 8px 12px; border-radius: 100px; font-weight: 400;
+    transition: color 120ms var(--ease-out), font-weight 0ms;
+    display: inline-block;
+  }
+  .tab-inactive:hover { color: #4a4846; font-weight: 500; }
+
+  /* ── Pagination squares ── */
+  .page-num {
+    width: 40px; height: 40px; border-radius: 10px; background: #e4e2de;
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer; flex-shrink: 0;
+    box-shadow: var(--sh-sm);
+    transition: box-shadow 120ms var(--ease-out), transform 120ms var(--ease-out);
+  }
+  .page-num:hover  { box-shadow: var(--sh-sm-hov); transform: translateY(-2px); }
+  .page-num:active { box-shadow: var(--sh-sm-inset); transform: translateY(0); transition: box-shadow 60ms ease, transform 60ms ease; }
+
+  /* ── Active page ── */
+  .page-active {
+    width: 40px; height: 40px; border-radius: 10px; background: #1a1a1a;
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer; flex-shrink: 0;
+    box-shadow: 3px 3px 8px rgba(0,0,0,0.4), -2px -2px 6px rgba(80,80,80,0.1), inset 0 1px 0 rgba(255,255,255,0.08);
+    transition: transform 120ms var(--ease-out);
+  }
+  .page-active:hover  { transform: scale(1.04); }
+  .page-active:active { transform: scale(0.94); transition: transform 60ms ease; }
+
+  /* ── Arrow buttons ── */
+  .arrow-btn {
+    width: 40px; height: 40px; border-radius: 10px; background: #e4e2de;
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer; flex-shrink: 0;
+    box-shadow: var(--sh-sm);
+    transition: box-shadow 120ms var(--ease-out), transform 120ms var(--ease-out);
+  }
+  .arrow-btn.left:hover   { box-shadow: var(--sh-sm-hov); transform: translateX(-2px); }
+  .arrow-btn.left:active  { box-shadow: var(--sh-sm-inset); transform: translateX(-4px); transition: box-shadow 60ms ease, transform 60ms ease; }
+  .arrow-btn.right:hover  { box-shadow: var(--sh-sm-hov); transform: translateX(2px); }
+  .arrow-btn.right:active { box-shadow: var(--sh-sm-inset); transform: translateX(4px); transition: box-shadow 60ms ease, transform 60ms ease; }
+
+  /* ── Fixed label ── */
+  .label-fixed {
+    position: fixed; bottom: 24px; right: 28px;
+    font-family: 'Satoshi', sans-serif; font-size: 11px;
+    letter-spacing: 0.08em; text-transform: uppercase;
+    color: #a8a6a2; user-select: none;
+  }
+
+  /* ── Reduced motion ── */
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { transition: none !important; animation: none !important; }
+    .orb:hover, .orb:active,
+    .page-active:hover, .page-active:active { transform: none !important; }
+    .raised:hover, .raised-sm:hover, .cal-tile:hover, .star-flat:hover,
+    .page-num:hover, .arrow-btn:hover { transform: none !important; }
+    .raised:active, .raised-sm:active, .cal-tile:active, .star-flat:active,
+    .page-num:active, .arrow-btn:active { transform: none !important; }
+  }
+</style>
+</head>
+<body>
+
+<div class="composition">
+
+  <!-- ══ Component 1 — Navigation bar ══ -->
+  <div class="pill raised" style="justify-content: space-between;">
+
+    <!-- Black orb — 4-pointed star -->
+    <div class="orb raised-sm" style="width:56px;height:56px;">
+      <svg width="20" height="20" viewBox="0 0 20 20" fill="none" style="position:relative;z-index:2;">
+        <path d="M10 1 L11.5 8.5 L19 10 L11.5 11.5 L10 19 L8.5 11.5 L1 10 L8.5 8.5 Z" fill="white"/>
+      </svg>
+    </div>
+
+    <!-- Calendar tile Mon/12 -->
+    <div class="cal-tile">
+      <span style="font-size:11px;font-weight:500;color:#5a5856;line-height:1.3;letter-spacing:0.04em;text-transform:uppercase;">Mon</span>
+      <span style="font-size:18px;font-weight:500;color:#1a1a18;line-height:1.1;">12</span>
+    </div>
+
+    <!-- Star outline flat circle -->
+    <div class="star-flat">
+      <svg width="22" height="22" viewBox="0 0 20 20" fill="none">
+        <path d="M10 1 L11.5 8.5 L19 10 L11.5 11.5 L10 19 L8.5 11.5 L1 10 L8.5 8.5 Z"
+          fill="none" stroke="#3a3836" stroke-width="1.4" stroke-linejoin="round"/>
+      </svg>
+    </div>
+
+    <!-- Raised circle — diagonal arrow -->
+    <div class="raised-sm" style="width:56px;height:56px;border-radius:50%;background:#e4e2de;display:flex;align-items:center;justify-content:center;flex-shrink:0;cursor:pointer;">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+        <path d="M7 17 L17 7 M17 7 H9 M17 7 V15"
+          stroke="#1a1a18" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </div>
+
+  </div>
+
+  <!-- ══ Component 2 — Playback control ══ -->
+  <div style="display:flex;gap:12px;align-items:center;">
+
+    <!-- Recessed pill -->
+    <div class="pill recessed" style="flex:1;background:#e4e2de;">
+
+      <!-- Stop button (recessed + ripple) -->
+      <div class="stop-btn">
+        <div style="width:14px;height:14px;background:#3a3836;border-radius:2px;position:relative;z-index:1;"></div>
+      </div>
+
+      <!-- Play orb -->
+      <div class="orb raised-sm" style="width:52px;height:52px;">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" style="position:relative;z-index:2;margin-left:3px;">
+          <path d="M6 4 L20 12 L6 20 Z" fill="white"/>
+        </svg>
+      </div>
+
+      <!-- Label -->
+      <span style="font-size:15px;font-weight:500;color:#2a2a28;letter-spacing:-0.01em;">Tutorial</span>
+
+    </div>
+
+    <!-- Gray orb — chat -->
+    <div class="orb orb-gray raised-sm" style="width:56px;height:56px;flex-shrink:0;">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" style="position:relative;z-index:2;">
+        <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"
+          fill="none" stroke="white" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>
+      </svg>
+    </div>
+
+  </div>
+
+  <!-- ══ Component 3 — Pill tabs ══ -->
+  <div class="raised" style="background:#e4e2de;border-radius:100px;padding:8px;display:flex;align-items:center;gap:4px;">
+
+    <div class="tab-active">
+      <span style="font-size:14px;font-weight:500;color:white;white-space:nowrap;">Storage</span>
+    </div>
+
+    <div style="flex:1;display:flex;justify-content:space-around;">
+      <span class="tab-inactive">Inactive</span>
+      <span class="tab-inactive">Inactive</span>
+      <span class="tab-inactive">Inactive</span>
+      <span class="tab-inactive">Inactive</span>
+    </div>
+
+  </div>
+
+  <!-- ══ Component 4 — Pagination ══ -->
+  <div class="pill raised" style="justify-content:center;gap:10px;padding:14px 20px;">
+
+    <div class="arrow-btn left">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+        <path d="M15 18 L9 12 L15 6" stroke="#3a3836" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </div>
+
+    <div class="page-active">
+      <span style="font-size:14px;font-weight:500;color:white;">1</span>
+    </div>
+
+    <div class="page-num"><span style="font-size:14px;font-weight:400;color:#3a3836;">2</span></div>
+    <div class="page-num"><span style="font-size:14px;font-weight:400;color:#3a3836;">3</span></div>
+    <div class="page-num"><span style="font-size:14px;font-weight:400;color:#3a3836;">4</span></div>
+    <div class="page-num"><span style="font-size:14px;font-weight:400;color:#3a3836;">5</span></div>
+
+    <div class="arrow-btn right">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+        <path d="M9 18 L15 12 L9 6" stroke="#3a3836" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </div>
+
+  </div>
+
+</div>
+
+<span class="label-fixed">02 — Chrome UI</span>
+
+</body>
+</html>

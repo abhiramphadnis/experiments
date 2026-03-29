@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BUILD — Particle Type</title>
+<style>
+* { margin:0; padding:0; box-sizing:border-box; }
+body { background:#080b14; overflow:hidden; width:100vw; height:100vh; }
+canvas { display:block; }
+</style>
+</head>
+<body>
+<div id="hud-left" style="position:fixed;bottom:20px;left:24px;font-family:system-ui,sans-serif;font-size:11px;letter-spacing:0.12em;text-transform:uppercase;color:#3a4060;pointer-events:none;z-index:10;">MOVE CURSOR THROUGH THE FIELD</div>
+<div id="hud-right" style="position:fixed;bottom:20px;right:24px;font-family:system-ui,sans-serif;font-size:11px;letter-spacing:0.12em;text-transform:uppercase;color:#3a4060;pointer-events:none;z-index:10;">03 — PARTICLE TYPE</div>
+
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.168.0/build/three.module.js';
+
+// 1. Renderer + camera
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(window.devicePixelRatio);
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setClearColor(0x080b14);
+document.body.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(55, window.innerWidth / window.innerHeight, 0.1, 100);
+camera.position.z = 5;
+
+// 2. Derive world viewport size from camera FOV
+function getWorldBounds() {
+  const fovRad = (camera.fov * Math.PI) / 180;
+  const h = 2 * Math.tan(fovRad / 2) * camera.position.z;
+  const w = h * camera.aspect;
+  return { w, h };
+}
+
+// 3. Sample letterforms from a large offscreen canvas
+const OFF_W = 900, OFF_H = 180;
+const offscreen = document.createElement('canvas');
+offscreen.width = OFF_W; offscreen.height = OFF_H;
+const ctx = offscreen.getContext('2d');
+ctx.fillStyle = '#000';
+ctx.fillRect(0, 0, OFF_W, OFF_H);
+ctx.fillStyle = '#fff';
+ctx.font = 'bold 140px Arial';
+ctx.textAlign = 'center';
+ctx.textBaseline = 'middle';
+ctx.fillText('BUILD', OFF_W / 2, OFF_H / 2);
+const pixels = ctx.getImageData(0, 0, OFF_W, OFF_H).data;
+const rawPoints = [];
+const STEP = 4;
+for (let y = 0; y < OFF_H; y += STEP) {
+  for (let x = 0; x < OFF_W; x += STEP) {
+    const i = (y * OFF_W + x) * 4;
+    if ((pixels[i] + pixels[i+1] + pixels[i+2]) / 3 > 128) {
+      rawPoints.push(x / OFF_W, y / OFF_H);
+    }
+  }
+}
+const COUNT = rawPoints.length / 2;
+
+// 4. Build homePositions mapped to world space
+const homePositions = new Float32Array(COUNT * 3);
+function buildHomePositions() {
+  const { w, h } = getWorldBounds();
+  const FIELD_W = w * 0.65;
+  const FIELD_H = FIELD_W * (OFF_H / OFF_W);
+  for (let i = 0; i < COUNT; i++) {
+    homePositions[i*3]   = (rawPoints[i*2]   - 0.5) * FIELD_W;
+    homePositions[i*3+1] = -(rawPoints[i*2+1] - 0.5) * FIELD_H;
+    homePositions[i*3+2] = (Math.random() - 0.5) * 0.08;
+  }
+}
+buildHomePositions();
+
+// 5. Particle buffers
+const posArr = new Float32Array(COUNT * 3);
+const colArr = new Float32Array(COUNT * 3).fill(1.0);
+const velArr = new Float32Array(COUNT * 3);
+
+const { w: iW, h: iH } = getWorldBounds();
+for (let i = 0; i < COUNT * 3; i += 3) {
+  posArr[i]   = (Math.random() - 0.5) * iW * 1.5;
+  posArr[i+1] = (Math.random() - 0.5) * iH * 1.5;
+  posArr[i+2] = (Math.random() - 0.5) * 3;
+}
+
+const geo = new THREE.BufferGeometry();
+geo.setAttribute('position', new THREE.BufferAttribute(posArr, 3));
+geo.setAttribute('color',    new THREE.BufferAttribute(colArr, 3));
+const mat = new THREE.PointsMaterial({
+  size: 0.022,
+  vertexColors: true,
+  sizeAttenuation: true
+});
+scene.add(new THREE.Points(geo, mat));
+
+// 6. Mouse tracking — unproject to world z=0 plane
+const mouseWorld = new THREE.Vector3(9999, 9999, 0);
+let hudFaded = false;
+const hudLeft  = document.getElementById('hud-left');
+const hudRight = document.getElementById('hud-right');
+
+window.addEventListener('mousemove', e => {
+  const rect = renderer.domElement.getBoundingClientRect();
+  const nx = ((e.clientX - rect.left) / rect.width)  *  2 - 1;
+  const ny = -((e.clientY - rect.top)  / rect.height) * 2 + 1;
+  const v = new THREE.Vector3(nx, ny, 0.5).unproject(camera);
+  const dir = v.sub(camera.position).normalize();
+  const t = -camera.position.z / dir.z;
+  mouseWorld.copy(camera.position).addScaledVector(dir, t);
+});
+
+// 7. Animation
+const startTime = Date.now();
+(function animate() {
+  requestAnimationFrame(animate);
+  const elapsed = Date.now() - startTime;
+  const stiffness = elapsed < 2000 ? 0.10 : 0.065;
+  const { w: vw } = getWorldBounds();
+  const REPEL_R = vw * 0.08;
+  const pos = geo.attributes.position.array;
+  const col = geo.attributes.color.array;
+
+  for (let i = 0; i < COUNT; i++) {
+    const i3 = i * 3;
+    const dx = homePositions[i3]   - pos[i3];
+    const dy = homePositions[i3+1] - pos[i3+1];
+    const dz = homePositions[i3+2] - pos[i3+2];
+    velArr[i3]   = velArr[i3]   * 0.85 + dx * stiffness;
+    velArr[i3+1] = velArr[i3+1] * 0.85 + dy * stiffness;
+    velArr[i3+2] = velArr[i3+2] * 0.85 + dz * stiffness;
+
+    const rx = pos[i3]   - mouseWorld.x;
+    const ry = pos[i3+1] - mouseWorld.y;
+    const dist = Math.sqrt(rx*rx + ry*ry);
+    let tProx = 0;
+    if (dist < REPEL_R && dist > 0.0001) {
+      const f = (REPEL_R - dist) / REPEL_R * 0.09;
+      velArr[i3]   += (rx / dist) * f;
+      velArr[i3+1] += (ry / dist) * f;
+      tProx = 1 - dist / REPEL_R;
+      if (!hudFaded) {
+        hudFaded = true;
+        hudLeft.style.transition  = 'opacity 600ms ease';
+        hudRight.style.transition = 'opacity 600ms ease';
+        hudLeft.style.opacity  = '0';
+        hudRight.style.opacity = '0';
+      }
+    }
+
+    pos[i3]   += velArr[i3];
+    pos[i3+1] += velArr[i3+1];
+    pos[i3+2] += velArr[i3+2];
+
+    col[i3]   = 1 - tProx;
+    col[i3+1] = 1;
+    col[i3+2] = 1 - tProx * 0.25;
+  }
+
+  geo.attributes.position.needsUpdate = true;
+  geo.attributes.color.needsUpdate = true;
+  renderer.render(scene, camera);
+})();
+
+// 8. Resize
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  buildHomePositions();
+});
+</script>
+</body>
+</html>
